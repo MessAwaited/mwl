@@ -1,4 +1,6 @@
-from sqlalchemy import Column, Integer, String, Text, Float, Boolean
+from datetime import datetime
+
+from sqlalchemy import Boolean, Column, DateTime, Float, Integer, JSON, String, Text
 
 from app.db.base import Base
 
@@ -26,5 +28,14 @@ class InfrastructureObject(Base):
     form_code = Column(String(50), nullable=True)       # cfForm
     form_raw = Column(Text, nullable=True)              # cfFormValue (строка JSON)
 
+    extra_data = Column(JSON, nullable=True)            # гибкие атрибуты из Excel или форм
+
     is_verified = Column(Boolean, default=True)         # импортированные — доверяем
     is_active = Column(Boolean, default=True)
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(
+        DateTime,
+        default=datetime.utcnow,
+        onupdate=datetime.utcnow,
+    )

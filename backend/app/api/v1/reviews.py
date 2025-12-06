@@ -9,6 +9,7 @@ from app.models.review import Review
 from app.models.user import User
 from app.schemas.review import ReviewCreate, ReviewOut
 from app.services.gamification import add_points
+from app.services.sentiment import analyze_sentiment
 from app.utils.security import get_current_user
 
 router = APIRouter()
@@ -41,15 +42,31 @@ def create_review(
     if not (1 <= data.rating <= 5):
         raise HTTPException(status_code=400, detail="Рейтинг должен быть от 1 до 5")
 
-    review = Review(
-        object_id=object_id,
-        user_id=current_user.id,
-        rating=data.rating,
-        comment=data.comment,
-        is_verified=True,
+    existing = (
+        db.query(Review)
+        .filter(Review.object_id == object_id, Review.user_id == current_user.id)
+        .first()
     )
-    db.add(review)
-    add_points(db, current_user, 2)  # +2 очка за отзыв
+    if existing:
+        existing.rating = data.rating
+        existing.comment = data.comment
+        if data.comment:
+            _, _, sentiment_value = analyze_sentiment(data.comment)
+            existing.sentiment = sentiment_value
+        review = existing
+    else:
+        review = Review(
+            object_id=object_id,
+            user_id=current_user.id,
+            rating=data.rating,
+            comment=data.comment,
+            is_verified=True,
+        )
+        if data.comment:
+            _, _, sentiment_value = analyze_sentiment(data.comment)
+            review.sentiment = sentiment_value
+        db.add(review)
+        add_points(db, current_user, 2)  # +2 очка за отзыв
 
     db.commit()
     db.refresh(review)
